@@ -1,0 +1,9 @@
+{
+  "name": "monster-evolve-server",
+  "version": "1.0.0",
+  "description": "Online multiplayer server for Monster Evolve.io",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "license": "UNLICENSED"
+}
