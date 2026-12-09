@@ -58,7 +58,7 @@ class Conn {
 const rooms = new Map();
 function newRoomId() { let id; do { id = crypto.randomBytes(3).toString('hex'); } while (rooms.has(id)); return id; }
 class Room {
-  constructor(id) { this.id = id; this.world = new S.World({ bots: ROOM_SIZE }); this.clients = new Set(); this.tick = 0; this.kills = []; this.emptySince = Date.now(); }
+  constructor(id, priv) { this.id = id; this.priv = !!priv; this.world = new S.World({ bots: ROOM_SIZE }); this.clients = new Set(); this.tick = 0; this.kills = []; this.emptySince = Date.now(); }
   step(dt) {
     const w = this.world;
     w.botTarget = Math.max(8, ROOM_SIZE - this.clients.size);
@@ -84,9 +84,10 @@ class Room {
     }
   }
 }
-function findRoom(wanted) {
+function findRoom(wanted, fresh) {
   if (wanted && rooms.has(wanted) && rooms.get(wanted).clients.size < MAX_HUMANS) return rooms.get(wanted);
-  let best = null; for (const r of rooms.values()) if (r.clients.size < MAX_HUMANS && (!best || r.clients.size > best.clients.size)) best = r;
+  if (fresh) { const r = new Room(newRoomId(), true); rooms.set(r.id, r); return r; } // Instant Multiplayer: new private room
+  let best = null; for (const r of rooms.values()) if (!r.priv && r.clients.size < MAX_HUMANS && (!best || r.clients.size > best.clients.size)) best = r;
   if (best) return best;
   const r = new Room(newRoomId()); rooms.set(r.id, r); return r;
 }
@@ -96,7 +97,7 @@ function onClient(conn) {
   conn.onMessage = m => {
     if (!m || typeof m !== 'object') return;
     if (m.t === 'join') {
-      if (!c.room) { c.room = findRoom(typeof m.room === 'string' ? m.room.slice(0, 12) : ''); c.room.clients.add(c);
+      if (!c.room) { c.room = findRoom(typeof m.room === 'string' ? m.room.slice(0, 12) : '', !!m.fresh); c.room.clients.add(c);
         const w = c.room.world; conn.send({ t: 'welcome', room: c.room.id, orbs: w.orbs.map(o => [o.x, o.y, o.v, o.h, o.gold ? 1 : 0]) }); }
       const w = c.room.world; if (c.ent) w.remove(c.ent);
       const up = S.cleanUp(m.up);
