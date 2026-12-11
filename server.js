@@ -9,6 +9,8 @@ const PORT = +process.env.PORT || 8080;
 const MAX_HUMANS = 16;          // real players per room
 const ROOM_SIZE = 30;           // bots fill the room up to this many monsters
 const TICK = 1 / 30, SEND_EVERY = 2; // simulate at 30 Hz, send snapshots at 15 Hz
+const HAT_IDS = ['party','flower','cap','bow','horns','tophat','halo','crown'];
+function cleanSkin(s) { s = String(s || '').slice(0, 20); const [h, t] = s.split('|'); return (HAT_IDS.includes(h) ? h : '') + (t === 'r' ? '|r' : ''); }
 const BAD = ['fuck','shit','bitch','nigg','fag','cunt','dick','pussy','whore','slut','rape','nazi','hitler','porn','sex'];
 
 function cleanName(n) {
@@ -78,7 +80,7 @@ class Room {
     const kills = this.kills; this.kills = [];
     for (const c of this.clients) {
       if (!c.conn.open || c.conn.busy()) continue;
-      const names = []; for (const e of live) if (!c.known.has(e.id)) { c.known.add(e.id); names.push([e.id, e.name]); }
+      const names = []; for (const e of live) if (!c.known.has(e.id)) { c.known.add(e.id); if (e.skin == null) e.skin = Math.random() < 0.35 ? HAT_IDS[Math.floor(Math.random() * HAT_IDS.length)] : ''; names.push([e.id, e.name, e.skin]); }
       const me = c.ent ? [Math.floor(c.ent.xp), c.ent.kills, Math.round(c.ent.dashCd * 10), c.ent.alive ? 1 : 0] : null;
       c.conn.send({ t: 's', e: ents, o: orbs, k: kills, n: names, me, hc: this.clients.size });
     }
@@ -101,7 +103,7 @@ function onClient(conn) {
         const w = c.room.world; conn.send({ t: 'welcome', room: c.room.id, orbs: w.orbs.map(o => [o.x, o.y, o.v, o.h, o.gold ? 1 : 0]) }); }
       const w = c.room.world; if (c.ent) w.remove(c.ent);
       const up = S.cleanUp(m.up);
-      c.ent = w.addHuman(cleanName(m.name), up, 50 * up.start);
+      c.ent = w.addHuman(cleanName(m.name), up, 50 * up.start); c.ent.skin = cleanSkin(m.skin);
       conn.send({ t: 'you', id: c.ent.id, name: c.ent.name });
     } else if (!c.ent) return;
     else if (m.t === 'in') {
